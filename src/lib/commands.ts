@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import type { AudioConfig } from "./bindings/AudioConfig";
+import type { AudioDeviceInfo } from "./bindings/AudioDeviceInfo";
+import type { AudioStyle } from "./bindings/AudioStyle";
 import type { CaptureRegion } from "./bindings/CaptureRegion";
 import type { Config } from "./bindings/Config";
 import type { LampDeviceInfo } from "./bindings/LampDeviceInfo";
@@ -59,7 +62,16 @@ async function invokeUpdateMcpConfig(mcp: McpConfig): Promise<void> {
     await invoke("update_mcp_config", { mcp });
 }
 
+async function getAudioDevices(): Promise<AudioDeviceInfo[]> {
+    return await invoke("get_audio_devices");
+}
+
+async function invokeUpdateAudioConfig(audio: AudioConfig): Promise<void> {
+    await invoke("update_audio_config", { audio });
+}
+
 export {
+    getAudioDevices,
     getConfig,
     getDeviceInfo,
     getMonitors,
@@ -68,12 +80,16 @@ export {
     invokeSetLampPower,
     invokeSetStaticColor,
     invokeSetSyncEnabled,
+    invokeUpdateAudioConfig,
     invokeUpdateCaptureRegions,
     invokeUpdateLampTuning,
     invokeUpdateMcpConfig,
     setMonitor,
 };
 export type {
+    AudioConfig,
+    AudioDeviceInfo,
+    AudioStyle,
     CaptureRegion,
     Config as LampConfig,
     LampDeviceInfo,

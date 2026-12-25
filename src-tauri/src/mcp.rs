@@ -56,7 +56,7 @@ struct SetBrightnessArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct SetModeArgs {
-    /// `sync` follows the sampled screen, `static` shows the fixed color.
+    /// `sync` follows the sampled screen, `audio` reacts to desktop audio, `static` shows the fixed color.
     mode: String,
 }
 
@@ -109,6 +109,7 @@ impl LampMcpServer {
             "mode": config.lamp_mode,
             "sync_enabled": config.sync_enabled,
             "static_color": config.static_color,
+            "audio": config.audio,
             "lamp_configured": configured,
         })))
     }
@@ -174,7 +175,7 @@ impl LampMcpServer {
     }
 
     #[tool(
-        description = "Set the lamp mode: 'sync' follows the sampled screen, 'static' shows the fixed color."
+        description = "Set the lamp mode: 'sync' follows the sampled screen, 'audio' reacts to desktop audio, 'static' shows the fixed color."
     )]
     fn set_mode(
         &self,
@@ -182,10 +183,11 @@ impl LampMcpServer {
     ) -> Result<CallToolResult, McpError> {
         let mode = match args.mode.to_lowercase().as_str() {
             "sync" => LampMode::Sync,
+            "audio" | "music" => LampMode::Audio,
             "static" | "color" | "colour" => LampMode::Static,
             other => {
                 return Err(McpError::invalid_params(
-                    format!("unknown mode '{other}' (expected 'sync' or 'static')"),
+                    format!("unknown mode '{other}' (expected 'sync', 'audio', or 'static')"),
                     None,
                 ))
             }
@@ -229,7 +231,7 @@ impl LampMcpServer {
 
 #[tool_handler(
     name = "lampz-sync",
-    instructions = "Controls the LampZ Sync lamp. Use set_color to show a color, set_power to turn it on/off, set_mode to choose between following the screen ('sync') and a fixed color ('static')."
+    instructions = "Controls the LampZ Sync lamp. Use set_color to show a color, set_power to turn it on/off, set_mode to choose between following the screen ('sync'), desktop audio ('audio'), and a fixed color ('static')."
 )]
 impl ServerHandler for LampMcpServer {}
 

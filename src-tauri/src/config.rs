@@ -37,18 +37,106 @@ pub struct LampConnection {
     pub lamp_ip: Option<String>,
 }
 
-/// What drives the lamp: the sampled screen color or a fixed static color.
+/// What drives the lamp: sampled screen color, desktop audio, or a fixed static color.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "../../src/lib/bindings/")]
 pub enum LampMode {
     Sync,
     Static,
+    Audio,
 }
 
 impl Default for LampMode {
     fn default() -> Self {
         Self::Sync
+    }
+}
+
+/// Visual mapping style used when `lamp_mode` is `Audio`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+pub enum AudioStyle {
+    Spectrum,
+    Pulse,
+    BeatCycle,
+}
+
+impl Default for AudioStyle {
+    fn default() -> Self {
+        Self::Spectrum
+    }
+}
+
+/// Desktop audio capture & reaction settings.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+pub struct AudioConfig {
+    /// Selected audio device name. `None` uses the system default output (loopback).
+    #[serde(default)]
+    pub device_name: Option<String>,
+    /// Whether the selected device is an output loopback source (`true`) or an input device (`false`).
+    #[serde(default = "default_audio_is_loopback")]
+    pub device_is_loopback: bool,
+    /// Color mapping style (`spectrum`, `pulse`, or `beat_cycle`).
+    #[serde(default)]
+    pub style: AudioStyle,
+    /// Base `#RRGGBB` color used in `Pulse` style.
+    #[serde(default = "default_audio_base_hex")]
+    pub base_hex: String,
+    /// Input gain multiplier (`0.2..=3.0`).
+    #[serde(default = "default_audio_sensitivity")]
+    pub sensitivity: f32,
+    /// Release decay smoothing (`0.0..=0.95`). Higher values fade more smoothly.
+    #[serde(default = "default_audio_smoothing")]
+    pub smoothing: f32,
+    /// Ambient brightness floor during silence (`0..=1000`).
+    #[serde(default = "default_audio_min_brightness")]
+    #[ts(type = "number")]
+    pub min_brightness: u16,
+    /// Maximum brightness ceiling on peaks (`10..=1000`).
+    #[serde(default = "default_audio_max_brightness")]
+    #[ts(type = "number")]
+    pub max_brightness: u16,
+}
+
+fn default_audio_is_loopback() -> bool {
+    true
+}
+
+fn default_audio_base_hex() -> String {
+    "#ff3b30".to_string()
+}
+
+fn default_audio_sensitivity() -> f32 {
+    1.0
+}
+
+fn default_audio_smoothing() -> f32 {
+    0.6
+}
+
+fn default_audio_min_brightness() -> u16 {
+    50
+}
+
+fn default_audio_max_brightness() -> u16 {
+    1000
+}
+
+impl Default for AudioConfig {
+    fn default() -> Self {
+        Self {
+            device_name: None,
+            device_is_loopback: default_audio_is_loopback(),
+            style: AudioStyle::default(),
+            base_hex: default_audio_base_hex(),
+            sensitivity: default_audio_sensitivity(),
+            smoothing: default_audio_smoothing(),
+            min_brightness: default_audio_min_brightness(),
+            max_brightness: default_audio_max_brightness(),
+        }
     }
 }
 
@@ -121,6 +209,9 @@ pub struct Config {
     /// Embedded MCP server settings for external agents.
     #[serde(default)]
     pub mcp: McpConfig,
+    /// Desktop audio sync settings.
+    #[serde(default)]
+    pub audio: AudioConfig,
     /// Monotonic revision bumped on every persisted change. Not serialized.
     #[serde(skip, default)]
     #[ts(skip)]
@@ -151,6 +242,7 @@ impl Default for Config {
             static_color: StaticColor::default(),
             powered: true,
             mcp: McpConfig::default(),
+            audio: AudioConfig::default(),
             revision: 0,
         }
     }
