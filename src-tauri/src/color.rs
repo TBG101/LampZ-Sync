@@ -21,6 +21,36 @@ impl Hsv {
         let diff = self.v.abs_diff(other.v);
         diff >= threshold
     }
+
+    pub fn hsv_to_rgb(&self) -> Rgb {
+        let h = (self.h % 360) as f32;
+        let s = (self.s.min(1000) as f32) / 1000.0;
+        let v = (self.v.min(1000) as f32) / 1000.0;
+
+        let c = v * s;
+        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+        let m = v - c;
+
+        let (r1, g1, b1) = if h < 60.0 {
+            (c, x, 0.0)
+        } else if h < 120.0 {
+            (x, c, 0.0)
+        } else if h < 180.0 {
+            (0.0, c, x)
+        } else if h < 240.0 {
+            (0.0, x, c)
+        } else if h < 300.0 {
+            (x, 0.0, c)
+        } else {
+            (c, 0.0, x)
+        };
+
+        Rgb {
+            r: ((r1 + m) * 255.0).clamp(0.0, 255.0),
+            g: ((g1 + m) * 255.0).clamp(0.0, 255.0),
+            b: ((b1 + m) * 255.0).clamp(0.0, 255.0),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]

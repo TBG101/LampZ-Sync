@@ -1,5 +1,7 @@
 mod app_state;
 mod app_store;
+mod audio_analyzer;
+mod audio_thread;
 mod capture_thread;
 mod color;
 mod commands;
@@ -23,9 +25,9 @@ use tauri::{
 use crate::{
     app_state::{AppState, LampMailbox},
     commands::{
-        connect_lamp, get_config, get_device_info, get_monitors, set_lamp_mode, set_lamp_power,
-        set_monitor, set_static_color, set_sync_enabled, update_capture_regions, update_lamp_tuning,
-        update_mcp_config,
+        connect_lamp, get_audio_devices, get_config, get_device_info, get_monitors, set_lamp_mode,
+        set_lamp_power, set_monitor, set_static_color, set_sync_enabled, update_audio_config,
+        update_capture_regions, update_lamp_tuning, update_mcp_config,
     },
     config::Config,
 };
@@ -45,6 +47,8 @@ fn start_lampz_sync(
     initial_device_name: Option<String>,
 ) {
     capture_thread::start_capture_thread(Arc::clone(&state), monitor_sender, initial_device_name);
+
+    audio_thread::start_audio_thread(app);
 
     lamp_thread::start_lamp_thread(app);
 }
@@ -146,6 +150,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             connect_lamp,
+            get_audio_devices,
             get_config,
             get_device_info,
             get_monitors,
@@ -154,6 +159,7 @@ pub fn run() {
             set_monitor,
             set_static_color,
             set_sync_enabled,
+            update_audio_config,
             update_capture_regions,
             update_lamp_tuning,
             update_mcp_config
