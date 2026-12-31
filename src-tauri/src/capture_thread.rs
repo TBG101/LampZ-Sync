@@ -84,10 +84,10 @@ pub fn start_capture_thread(
                 }
             }
 
-            // Sync disabled or a static color is active: skip capture/detection
-            // entirely. Pacing here is driven by frame arrival, so sleep to
-            // avoid a busy spin.
-            if !sync_enabled || lamp_mode == LampMode::Static {
+            // Sync disabled or another mode (Static / Audio) is active: skip
+            // capture/detection entirely. Pacing here is driven by frame
+            // arrival, so sleep to avoid a busy spin.
+            if !sync_enabled || lamp_mode != LampMode::Sync {
                 std::thread::sleep(Duration::from_millis(50));
                 continue;
             }

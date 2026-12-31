@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import "./App.css";
+import AudioControls from "./components/AudioControls";
 import Button from "./components/Button";
 import CaptureRegionEditor from "./components/CaptureRegionEditor";
 import ColorPalette from "./components/ColorPalette";
@@ -13,6 +14,7 @@ import SliderControl from "./components/SliderControl";
 import Titlebar from "./components/Titlebar";
 import ToggleSwitch from "./components/ToggleSwitch";
 import {
+  getAudioDevices,
   getConfig,
   getMonitors,
   invokeConnectLamp,
@@ -20,10 +22,13 @@ import {
   invokeSetLampPower,
   invokeSetStaticColor,
   invokeSetSyncEnabled,
+  invokeUpdateAudioConfig,
   invokeUpdateCaptureRegions,
   invokeUpdateLampTuning,
   invokeUpdateMcpConfig,
   setMonitor,
+  type AudioConfig,
+  type AudioDeviceInfo,
   type CaptureRegion,
   type LampMode,
   type McpConfig,
@@ -53,6 +58,17 @@ const defaultStaticColor: StaticColor = {
   brightness: 1000,
 };
 
+const defaultAudioConfig: AudioConfig = {
+  device_name: null,
+  device_is_loopback: true,
+  style: "spectrum",
+  base_hex: "#ff3b30",
+  sensitivity: 1.0,
+  smoothing: 0.6,
+  min_brightness: 50,
+  max_brightness: 1000,
+};
+
 function App() {
   const [lamp, setLamp] = useState<LampForm>({
     id: "",
@@ -71,13 +87,18 @@ function App() {
   const [staticColor, setStaticColor] = useState<StaticColor>(defaultStaticColor);
   const [powered, setPowered] = useState(true);
   const [mcp, setMcp] = useState<McpConfig>({ enabled: false, port: 7331, token: null });
+  const [audioConfig, setAudioConfig] = useState<AudioConfig>(defaultAudioConfig);
+  const [audioDevices, setAudioDevices] = useState<AudioDeviceInfo[]>([]);
   const staticColorSaveRef = useRef<number | null>(null);
+  const audioConfigSaveRef = useRef<number | null>(null);
+  const tuningSaveRef = useRef<number | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("connection");
 
   useEffect(() => {
-    Promise.all([getConfig(), getMonitors()])
-      .then(([config, availableMonitors]) => {
+    Promise.all([getConfig(), getMonitors(), getAudioDevices().catch(() => [] as AudioDeviceInfo[])])
+      .then(([config, availableMonitors, availableAudioDevices]) => {
         setMonitors(availableMonitors);
+        setAudioDevices(availableAudioDevices);
         setLamp({
           id: config.lamp_connection.lamp_id ?? "",
           ip: config.lamp_connection.lamp_ip ?? "",
@@ -90,6 +111,7 @@ function App() {
         setStaticColor(config.static_color);
         setPowered(config.powered);
         setMcp(config.mcp);
+        setAudioConfig(config.audio);
 
         const savedMonitor = config.monitor_device_name;
         const fallbackMonitor =
@@ -113,6 +135,8 @@ function App() {
     return () => {
       if (unlisten) unlisten();
       if (staticColorSaveRef.current !== null) window.clearTimeout(staticColorSaveRef.current);
+      if (audioConfigSaveRef.current !== null) window.clearTimeout(audioConfigSaveRef.current);
+      if (tuningSaveRef.current !== null) window.clearTimeout(tuningSaveRef.current);
     };
   }, []);
 
@@ -155,6 +179,35 @@ function App() {
 
     staticColorSaveRef.current = window.setTimeout(() => {
       invokeSetStaticColor(color).catch(console.error);
+    }, 150);
+  }
+
+  function changeAudioConfig(next: AudioConfig) {
+    setAudioConfig(next);
+
+    if (audioConfigSaveRef.current !== null) {
+      window.clearTimeout(audioConfigSaveRef.current);
+    }
+
+    audioConfigSaveRef.current = window.setTimeout(() => {
+      invokeUpdateAudioConfig(next).catch(console.error);
+    }, 150);
+  }
+
+  function refreshAudioDevices() {
+    getAudioDevices().then(setAudioDevices).catch(console.error);
+  }
+
+  function changeAudioPollInterval(poll_interval_ms: number) {
+    const next = { ...lampTuning, poll_interval_ms };
+    setLampTuning(next);
+
+    if (tuningSaveRef.current !== null) {
+      window.clearTimeout(tuningSaveRef.current);
+    }
+
+    tuningSaveRef.current = window.setTimeout(() => {
+      invokeUpdateLampTuning(next).catch(console.error);
     }, 150);
   }
 
@@ -293,21 +346,37 @@ return (
                       <ModeSelector value={lampMode} onChange={changeLampMode} />
                     </div>
 
-                    {lampMode === "sync" ? (
+                    {lampMode === "static" ? (
+                      <ColorPalette value={staticColor} onChange={changeStaticColor} />
+                    ) : (
                       <ToggleSwitch
                         label={syncEnabled ? "Sync active" : "Sync paused"}
                         description={
-                          syncEnabled
-                            ? "The screen is sampled and the lamp follows along."
-                            : "Screen sampling and lamp updates are stopped."
+                          lampMode === "audio"
+                            ? syncEnabled
+                              ? "Desktop audio is analyzed and the lamp reacts in real time."
+                              : "Audio capture and lamp updates are stopped."
+                            : syncEnabled
+                              ? "The screen is sampled and the lamp follows along."
+                              : "Screen sampling and lamp updates are stopped."
                         }
                         checked={syncEnabled}
                         onChange={toggleSync}
                       />
-                    ) : (
-                      <ColorPalette value={staticColor} onChange={changeStaticColor} />
                     )}
                   </section>
+
+                  {lampMode === "audio" && (
+                    <AudioControls
+                      value={audioConfig}
+                      devices={audioDevices}
+                      active={powered && syncEnabled && lampMode === "audio"}
+                      pollIntervalMs={lampTuning.poll_interval_ms}
+                      onChange={changeAudioConfig}
+                      onPollIntervalChange={changeAudioPollInterval}
+                      onRefreshDevices={refreshAudioDevices}
+                    />
+                  )}
 
                   {lampMode === "sync" && (
                     <>
@@ -387,12 +456,12 @@ return (
                         onChange={(v) => setLampTuning((c) => ({ ...c, v_threshold: v }))}
                       />
                     </section>
+
+                    <Button type="submit" variant="primary">
+                      Save tuning <span aria-hidden="true">→</span>
+                    </Button>
                     </>
                   )}
-
-                  <Button type="submit" variant="primary">
-                    Save tuning <span aria-hidden="true">→</span>
-                  </Button>
                 </div>
               </Panel>
             </form>

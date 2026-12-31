@@ -7,7 +7,8 @@ use windows_capture::monitor::Monitor;
 use crate::{
     app_state::AppState,
     app_store::save_config,
-    config::{Config, LampConnection, LampMode, LampTuning, McpConfig, StaticColor},
+    audio_thread::{list_audio_devices, AudioDeviceInfo},
+    config::{AudioConfig, Config, LampConnection, LampMode, LampTuning, McpConfig, StaticColor},
     detector::CaptureRegion,
 };
 
@@ -137,6 +138,19 @@ pub(crate) fn apply_mcp_config(
 ) -> Result<(), String> {
     update_config(app_handle, state, move |config| {
         config.mcp = mcp;
+    })
+}
+
+pub(crate) fn apply_audio_config(
+    app_handle: &AppHandle,
+    state: &AppState,
+    audio: AudioConfig,
+) -> Result<(), String> {
+    update_config(app_handle, state, move |config| {
+        config.audio = AudioConfig {
+            base_hex: audio.base_hex.to_lowercase(),
+            ..audio
+        };
     })
 }
 
@@ -284,4 +298,18 @@ pub fn update_mcp_config(
     mcp: McpConfig,
 ) -> Result<(), String> {
     apply_mcp_config(&app_handle, state.inner(), mcp)
+}
+
+#[tauri::command]
+pub fn get_audio_devices() -> Result<Vec<AudioDeviceInfo>, String> {
+    list_audio_devices()
+}
+
+#[tauri::command]
+pub fn update_audio_config(
+    app_handle: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    audio: AudioConfig,
+) -> Result<(), String> {
+    apply_audio_config(&app_handle, state.inner(), audio)
 }

@@ -2,6 +2,7 @@ import type { LampMode } from "../lib/commands";
 
 const OPTIONS: { value: LampMode; label: string }[] = [
     { value: "sync", label: "Sync to screen" },
+    { value: "audio", label: "Sync to audio" },
     { value: "static", label: "Static color" },
 ];
 
@@ -13,7 +14,7 @@ function ModeSelector({
     onChange: (mode: LampMode) => void;
 }) {
     return (
-        <div className="grid grid-cols-2 gap-1 border border-line bg-background-deep p-1">
+        <div className="grid grid-cols-3 gap-1 border border-line bg-background-deep p-1">
             {OPTIONS.map((option) => {
                 const isActive = option.value === value;
                 return (

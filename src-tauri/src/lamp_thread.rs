@@ -106,6 +106,7 @@ pub fn start_lamp_thread(app: &AppHandle) {
         let mut lamp_tune = initial_config.lamp_tuning.clone();
         let mut last_config_revision = initial_config.revision;
         let mut last_powered = initial_config.powered;
+        let mut last_mode = initial_config.lamp_mode;
 
         let mut interval = Duration::from_millis(lamp_tune.poll_interval_ms);
         let mut timeout = Duration::from_secs(lamp_tune.mailbox_timeout_secs);
@@ -159,6 +160,14 @@ pub fn start_lamp_thread(app: &AppHandle) {
                 if snapshot.lamp_mode == LampMode::Static {
                     apply_static_color(&lamp, &snapshot.static_color);
                 }
+
+                if snapshot.lamp_mode != last_mode {
+                    last_mode = snapshot.lamp_mode;
+                    last_hsv_sent = None;
+                    last_sent_v = 0;
+                    let (lock, _) = &*state.mailbox;
+                    lock.lock().unwrap().latest_color = None;
+                }
             }
 
             let elapsed = last_update.elapsed();
@@ -210,8 +219,12 @@ pub fn start_lamp_thread(app: &AppHandle) {
 
             let hsv = color.rgb_to_hsv();
 
-            let v = hsv.v as f32 / 1000.0;
-            let v_final = (v.powf(lamp_tune.gamma) * 1000.0).clamp(0.0, 1000.0) as u16;
+            let v_final = if snapshot.lamp_mode == LampMode::Audio {
+                hsv.v.min(1000)
+            } else {
+                let v = hsv.v as f32 / 1000.0;
+                (v.powf(lamp_tune.gamma) * 1000.0).clamp(0.0, 1000.0) as u16
+            };
 
             let should_update = if let Some(last_hsv) = last_hsv_sent.as_ref() {
                 hsv.hue_changed(last_hsv, lamp_tune.hue_threshold)
